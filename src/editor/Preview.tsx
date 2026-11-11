@@ -17,39 +17,83 @@ type Props = {
   /** Position in the selected clip's source timeline. */
   playheadMs: number;
   onPlayheadChange: (ms: number) => void;
+  /** Selects another clip; used to continue playback into the next clip. */
+  onSelectClip: (id: string) => void;
   maxHeight: number;
 };
 
+const IMAGE_TICK_MS = 100;
+
 /**
- * Plays the selected clip inside a frame with the output aspect ratio, honouring trim,
+ * Plays the project clip by clip inside a frame with the output aspect ratio, honouring trim,
  * constant speed and volume, and overlays text items that are active at the playhead.
+ * When a clip ends during playback the next clip is selected and keeps playing.
  * Pixel effects (filters, transitions, chroma key) are only visible in a rendered preview.
  */
-export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, maxHeight }: Props) {
+export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSelectClip, maxHeight }: Props) {
   const clip: Clip | undefined = project.clips[clipIndex];
+  const nextClip: Clip | undefined = project.clips[clipIndex + 1];
   const [boxWidth, setBoxWidth] = useState(0);
   const { t } = useT();
   const player = useVideoPlayer(null, (p) => {
     p.timeUpdateEventInterval = 0.1;
     p.loop = false;
   });
-  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const { isPlaying: videoPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  // Images have no player, so their playback is a timer driven by this flag.
+  const [imagePlaying, setImagePlaying] = useState(false);
+  // Set when a clip ends during playback, so the next clip starts playing once loaded.
+  const autoplayRef = useRef(false);
+  // While a new source loads, time updates still describe the previous clip; ignore them.
+  const loadingRef = useRef(false);
   const clipRef = useRef(clip);
+  const nextClipRef = useRef(nextClip);
   useEffect(() => {
     clipRef.current = clip;
+    nextClipRef.current = nextClip;
   });
 
   const isVideo = clip?.type === 'video';
+  const isPlaying = isVideo ? videoPlaying : imagePlaying;
 
-  useEffect(() => {
-    if (!clip || clip.type !== 'video') {
-      player.pause();
+  /** Called when playback reaches the end of the current clip. */
+  const finishClip = (c: Clip) => {
+    const next = nextClipRef.current;
+    if (next) {
+      autoplayRef.current = true;
+      // Ignore further end events from this clip until the next one has loaded.
+      loadingRef.current = true;
+      onSelectClip(next.id);
       return;
     }
+    // End of the project: stop and rewind the last clip.
+    autoplayRef.current = false;
+    setImagePlaying(false);
+    if (c.type === 'video') {
+      player.pause();
+      seekTo(player, c.startMs);
+    }
+    onPlayheadChange(c.startMs);
+  };
+
+  useEffect(() => {
+    const autoplay = autoplayRef.current;
+    autoplayRef.current = false;
+    if (!clip || clip.type !== 'video') {
+      loadingRef.current = false;
+      player.pause();
+      setImagePlaying(autoplay);
+      return;
+    }
+    setImagePlaying(false);
     let cancelled = false;
+    loadingRef.current = true;
+    player.pause();
     player.replaceAsync(clip.uri).then(() => {
       if (cancelled) return;
       seekTo(player, clip.startMs);
+      loadingRef.current = false;
+      if (autoplay) player.play();
     });
     return () => {
       cancelled = true;
@@ -63,18 +107,66 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, maxH
     applyClipSettings(player, clip);
   }, [player, clip]);
 
+  // expo-video emits time updates while paused too. Only follow the player while it plays;
+  // when paused the playhead prop is the source of truth (see the seek effect below).
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
     const c = clipRef.current;
-    if (!c || c.type !== 'video') return;
+    if (!c || c.type !== 'video' || loadingRef.current || !player.playing) return;
     const ms = currentTime * 1000;
-    if (ms >= c.endMs - 30 || ms < c.startMs - 250) {
+    if (ms >= c.endMs - 30) {
+      finishClip(c);
+      return;
+    }
+    if (ms < c.startMs - 250) {
       seekTo(player, c.startMs);
-      if (ms >= c.endMs - 30) player.pause();
       onPlayheadChange(c.startMs);
       return;
     }
     onPlayheadChange(ms);
   });
+
+  // Some sources end slightly before the trimmed end; treat a natural end like reaching it.
+  useEventListener(player, 'playToEnd', () => {
+    const c = clipRef.current;
+    if (!c || c.type !== 'video' || loadingRef.current) return;
+    finishClip(c);
+  });
+
+  const playheadRef = useRef(playheadMs);
+  useEffect(() => {
+    playheadRef.current = playheadMs;
+  });
+
+  // Show the frame at the playhead when it is moved from outside (e.g. the trim sliders).
+  // During playback the playhead follows the player closely, so a big jump means the user is
+  // scrubbing: pause so the chosen frame stays on screen.
+  useEffect(() => {
+    if (!clip || clip.type !== 'video' || loadingRef.current) return;
+    const diff = Math.abs(player.currentTime * 1000 - playheadMs);
+    if (player.playing) {
+      if (diff < 500) return;
+      player.pause();
+    }
+    if (diff > 20) seekTo(player, playheadMs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playheadMs]);
+
+  useEffect(() => {
+    if (!imagePlaying || !clip || clip.type !== 'image') return;
+    const id = setInterval(() => {
+      const c = clipRef.current;
+      if (!c || c.type !== 'image') return;
+      const next = Math.max(playheadRef.current, c.startMs) + IMAGE_TICK_MS;
+      if (next >= c.endMs) {
+        clearInterval(id);
+        finishClip(c);
+        return;
+      }
+      onPlayheadChange(next);
+    }, IMAGE_TICK_MS);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imagePlaying, clip?.id]);
 
   const { ratio } = outputSize(project);
   let frameW = boxWidth;
@@ -89,9 +181,23 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, maxH
   const fit = project.fit === 'crop' ? 'cover' : 'contain';
 
   const togglePlay = () => {
-    if (!isVideo) return;
-    if (isPlaying) player.pause();
-    else player.play();
+    if (!clip) return;
+    autoplayRef.current = false;
+    if (!isVideo) {
+      if (!imagePlaying && playheadMs >= clip.endMs - IMAGE_TICK_MS) onPlayheadChange(clip.startMs);
+      setImagePlaying(!imagePlaying);
+      return;
+    }
+    if (isPlaying) {
+      player.pause();
+      return;
+    }
+    // After trimming, the playhead can sit on or outside the trimmed range; start from the top.
+    if (playheadMs >= clip.endMs - 30 || playheadMs < clip.startMs) {
+      seekTo(player, clip.startMs);
+      onPlayheadChange(clip.startMs);
+    }
+    player.play();
   };
 
   const seek = (ms: number) => {
@@ -136,7 +242,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, maxH
               </Text>
             </View>
           ))}
-          {isVideo && !isPlaying && (
+          {clip && !isPlaying && (
             <View style={styles.playBadge} pointerEvents="none">
               <Ionicons name="play" size={28} color="#fff" />
             </View>

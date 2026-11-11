@@ -11,4 +11,6 @@ export type PanelProps = {
   outputPlayheadMs: number;
   dispatch: ReturnType<typeof useProject>['dispatch'];
   onSelectClip: (id: string | undefined) => void;
+  /** Moves the playhead (selected clip's source timeline) so the preview shows that frame. */
+  onScrub: (ms: number) => void;
 };

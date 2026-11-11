@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Alert, I18nManager } from 'react-native';
+
+import VideoEngine from '@modules/video-engine';
 
 import { useT } from '@/i18n';
 import { MAX_IMAGE_MS } from '@/lib/media';
@@ -9,12 +12,39 @@ import type { PanelProps } from './types';
 
 const MIN_MS = 100;
 
-export function EditPanel({ project, clip, clipIndex, playheadMs, dispatch, onSelectClip }: PanelProps) {
+export function EditPanel({ project, clip, clipIndex, playheadMs, dispatch, onSelectClip, onScrub }: PanelProps) {
   const update = (patch: Partial<typeof clip>) => dispatch({ type: 'updateClip', id: clip.id, patch });
   const isImage = clip.type === 'image';
   const { t } = useT();
   const rtl = I18nManager.isRTL;
   const fmt = (ms: number) => formatTime(ms);
+
+  const [autoTrimming, setAutoTrimming] = useState(false);
+
+  /** Trims leading/trailing frames that are mostly black or white (fades, title cards). */
+  const autoTrim = async () => {
+    const target = clip;
+    setAutoTrimming(true);
+    try {
+      const range = await VideoEngine.detectContentRangeAsync(target.uri, target.startMs, target.endMs);
+      if (!range.found) {
+        Alert.alert(t('edit.autoTrimNone'), t('edit.autoTrimAllBlank'));
+        return;
+      }
+      const startMs = Math.round(range.startMs);
+      const endMs = Math.round(range.endMs);
+      if (endMs - startMs < MIN_MS || (startMs === target.startMs && endMs === target.endMs)) {
+        Alert.alert(t('edit.autoTrimNone'), t('edit.autoTrimNoneBody'));
+        return;
+      }
+      dispatch({ type: 'updateClip', id: target.id, patch: { startMs, endMs } });
+      onScrub(startMs);
+    } catch (e) {
+      Alert.alert(t('edit.autoTrimFailed'), String(e));
+    } finally {
+      setAutoTrimming(false);
+    }
+  };
 
   const remove = () => {
     Alert.alert(t('edit.deleteTitle'), t('edit.deleteBody'), [
@@ -53,7 +83,12 @@ export function EditPanel({ project, clip, clipIndex, playheadMs, dispatch, onSe
               max={clip.sourceDurationMs}
               step={10}
               format={fmt}
-              onChange={(v) => update({ startMs: Math.min(v, clip.endMs - MIN_MS) })}
+              onLiveChange={(v) => onScrub(Math.min(v, clip.endMs - MIN_MS))}
+              onChange={(v) => {
+                const startMs = Math.min(v, clip.endMs - MIN_MS);
+                update({ startMs });
+                onScrub(startMs);
+              }}
             />
             <LabeledSlider
               label={t('edit.end')}
@@ -62,7 +97,12 @@ export function EditPanel({ project, clip, clipIndex, playheadMs, dispatch, onSe
               max={clip.sourceDurationMs}
               step={10}
               format={fmt}
-              onChange={(v) => update({ endMs: Math.max(v, clip.startMs + MIN_MS) })}
+              onLiveChange={(v) => onScrub(Math.max(v, clip.startMs + MIN_MS))}
+              onChange={(v) => {
+                const endMs = Math.max(v, clip.startMs + MIN_MS);
+                update({ endMs });
+                onScrub(endMs);
+              }}
             />
             <Row>
               <Button
@@ -74,6 +114,14 @@ export function EditPanel({ project, clip, clipIndex, playheadMs, dispatch, onSe
                 label={t('edit.endAtPlayhead')}
                 icon={rtl ? 'arrow-forward' : 'arrow-back'}
                 onPress={() => update({ endMs: Math.max(playheadMs, clip.startMs + MIN_MS) })}
+              />
+            </Row>
+            <Row>
+              <Button
+                label={autoTrimming ? t('edit.autoTrimBusy') : t('edit.autoTrim')}
+                icon="color-wand-outline"
+                disabled={autoTrimming}
+                onPress={autoTrim}
               />
             </Row>
           </>

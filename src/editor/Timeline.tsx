@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ClipFilmstrip, FRAME_SECONDS } from '@/editor/ClipFilmstrip';
 import { useT } from '@/i18n';
-import { clipOutputMs, formatTime, totalDurationMs } from '@/lib/timeline';
+import { clipOutputMs, formatTime, outputSize, totalDurationMs } from '@/lib/timeline';
 import type { Project } from '@/state/types';
 import { colors, radius, spacing } from '@/ui/theme';
 
-const PX_PER_SECOND = 22;
+const TILE_HEIGHT = 58;
+const TILE_BORDER = 2;
+const MIN_TILE_WIDTH = 56;
 
 type Props = {
   project: Project;
@@ -20,6 +22,10 @@ type Props = {
 
 export function Timeline({ project, selectedId, onSelect, onTransitionPress, onAdd }: Props) {
   const { t, tn } = useT();
+  // Each filmstrip frame has the output aspect ratio and stands for FRAME_SECONDS of the
+  // timeline, which sets the timeline scale.
+  const frameWidth = (TILE_HEIGHT - TILE_BORDER * 2) * outputSize(project).ratio;
+  const pxPerSecond = frameWidth / FRAME_SECONDS;
   return (
     <View>
       <View style={styles.meta}>
@@ -32,7 +38,7 @@ export function Timeline({ project, selectedId, onSelect, onTransitionPress, onA
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {project.clips.map((clip, i) => {
-          const width = Math.max(56, (clipOutputMs(clip) / 1000) * PX_PER_SECOND);
+          const width = Math.max(MIN_TILE_WIDTH, (clipOutputMs(clip) / 1000) * pxPerSecond);
           const selected = clip.id === selectedId;
           const hasTransition = clip.transitionOut.type !== 'none';
           return (
@@ -43,7 +49,7 @@ export function Timeline({ project, selectedId, onSelect, onTransitionPress, onA
                 style={[styles.tile, { width }, selected && styles.tileSelected]}
               >
                 {clip.thumbnail ? (
-                  <Image source={{ uri: clip.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <ClipFilmstrip clip={clip} width={width - TILE_BORDER * 2} frameWidth={frameWidth} />
                 ) : (
                   <Ionicons name={clip.type === 'image' ? 'image-outline' : 'film-outline'} size={20} color={colors.textMuted} />
                 )}
@@ -88,13 +94,13 @@ const styles = StyleSheet.create({
   metaText: { color: colors.textMuted, fontSize: 12 },
   strip: { alignItems: 'center', paddingVertical: 4 },
   tile: {
-    height: 58,
+    height: TILE_HEIGHT,
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceRaised,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: TILE_BORDER,
     borderColor: 'transparent',
   },
   tileSelected: { borderColor: colors.accent },

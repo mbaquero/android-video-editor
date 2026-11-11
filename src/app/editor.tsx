@@ -82,6 +82,7 @@ export default function Editor() {
     outputPlayheadMs,
     dispatch,
     onSelectClip: setSelectedId,
+    onScrub: setPlayheadMs,
   };
 
   return (
@@ -101,7 +102,7 @@ export default function Editor() {
         }}
       />
       <View style={styles.top}>
-        <Preview project={project} clipIndex={clipIndex} playheadMs={playheadMs} onPlayheadChange={setPlayheadMs} maxHeight={height * 0.34} />
+        <Preview project={project} clipIndex={clipIndex} playheadMs={playheadMs} onPlayheadChange={setPlayheadMs} onSelectClip={setSelectedId} maxHeight={height * 0.34} />
         <Timeline
           project={project}
           selectedId={clip.id}

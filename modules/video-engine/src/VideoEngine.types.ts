@@ -15,6 +15,13 @@ export type MediaInfo = {
   hasVideo: boolean;
 };
 
+export type ContentRange = {
+  /** False when the whole range is blank; startMs/endMs then echo the input. */
+  found: boolean;
+  startMs: number;
+  endMs: number;
+};
+
 export type ExportResult = {
   uri: string;
   durationMs: number;

@@ -70,6 +70,21 @@ class VideoEngineModule : Module() {
       }
     }
 
+    AsyncFunction("detectContentRangeAsync") { uri: String, startMs: Double, endMs: Double ->
+      val retriever = MediaMetadataRetriever()
+      try {
+        retriever.setDataSource(context, Uri.parse(uri))
+        val range = ContentRangeDetector(retriever).detect(startMs.toLong(), endMs.toLong())
+        if (range == null) {
+          mapOf("found" to false, "startMs" to startMs, "endMs" to endMs)
+        } else {
+          mapOf("found" to true, "startMs" to range.first, "endMs" to range.second)
+        }
+      } finally {
+        retriever.release()
+      }
+    }
+
     AsyncFunction("getThumbnailsAsync") { uri: String, timesMs: List<Double>, maxWidth: Int ->
       val retriever = MediaMetadataRetriever()
       val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
