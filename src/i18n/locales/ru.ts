@@ -56,6 +56,10 @@ export const ru: Translations = {
   'tool.format': 'Формат',
 
   'preview.clipPosition': 'Клип {n} · {position} / {length}',
+
+  'preview.play': 'Воспроизвести',
+
+  'preview.pause': 'Пауза',
   'preview.timeline': 'Видео {time}',
   'timeline.clips_one': '1 клип · {duration}',
   'timeline.clips_other': 'Клипов: {count} · {duration}',

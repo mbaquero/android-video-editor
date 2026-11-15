@@ -64,6 +64,8 @@ export const en = {
 
   // Preview and timeline
   'preview.clipPosition': 'Clip {n} · {position} / {length}',
+  'preview.play': 'Play',
+  'preview.pause': 'Pause',
   'preview.timeline': 'Timeline {time}',
   'timeline.clips_one': '1 clip · {duration}',
   'timeline.clips_other': '{count} clips · {duration}',

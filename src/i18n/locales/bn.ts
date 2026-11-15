@@ -56,6 +56,10 @@ export const bn: Translations = {
   'tool.format': 'ফরম্যাট',
 
   'preview.clipPosition': 'ক্লিপ {n} · {position} / {length}',
+
+  'preview.play': 'চালান',
+
+  'preview.pause': 'বিরতি',
   'preview.timeline': 'টাইমলাইন {time}',
   'timeline.clips_one': '১টি ক্লিপ · {duration}',
   'timeline.clips_other': '{count}টি ক্লিপ · {duration}',

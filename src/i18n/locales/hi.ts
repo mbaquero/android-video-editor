@@ -56,6 +56,10 @@ export const hi: Translations = {
   'tool.format': 'फ़ॉर्मैट',
 
   'preview.clipPosition': 'क्लिप {n} · {position} / {length}',
+
+  'preview.play': 'चलाएँ',
+
+  'preview.pause': 'रोकें',
   'preview.timeline': 'टाइमलाइन {time}',
   'timeline.clips_one': '1 क्लिप · {duration}',
   'timeline.clips_other': '{count} क्लिप · {duration}',

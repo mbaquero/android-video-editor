@@ -46,6 +46,16 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
   const autoplayRef = useRef(false);
   // While a new source loads, time updates still describe the previous clip; ignore them.
   const loadingRef = useRef(false);
+  // Last playhead value this component reported; the seek effect ignores its own updates.
+  const reportedRef = useRef<number | null>(null);
+  const playheadRef = useRef(playheadMs);
+  useEffect(() => {
+    playheadRef.current = playheadMs;
+  });
+  const report = (ms: number) => {
+    reportedRef.current = ms;
+    onPlayheadChange(ms);
+  };
   const clipRef = useRef(clip);
   const nextClipRef = useRef(nextClip);
   useEffect(() => {
@@ -73,7 +83,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
       player.pause();
       seekTo(player, c.startMs);
     }
-    onPlayheadChange(c.startMs);
+    report(c.startMs);
   };
 
   useEffect(() => {
@@ -119,10 +129,10 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
     }
     if (ms < c.startMs - 250) {
       seekTo(player, c.startMs);
-      onPlayheadChange(c.startMs);
+      report(c.startMs);
       return;
     }
-    onPlayheadChange(ms);
+    report(ms);
   });
 
   // Some sources end slightly before the trimmed end; treat a natural end like reaching it.
@@ -132,16 +142,14 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
     finishClip(c);
   });
 
-  const playheadRef = useRef(playheadMs);
-  useEffect(() => {
-    playheadRef.current = playheadMs;
-  });
-
   // Show the frame at the playhead when it is moved from outside (e.g. the trim sliders).
   // During playback the playhead follows the player closely, so a big jump means the user is
   // scrubbing: pause so the chosen frame stays on screen.
   useEffect(() => {
     if (!clip || clip.type !== 'video' || loadingRef.current) return;
+    // Our own updates (playback progress, rewinds before play) need no seek. Comparing with
+    // player.currentTime here would race: a seek is asynchronous and could pause playback.
+    if (reportedRef.current === playheadMs) return;
     const diff = Math.abs(player.currentTime * 1000 - playheadMs);
     if (player.playing) {
       if (diff < 500) return;
@@ -162,7 +170,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
         finishClip(c);
         return;
       }
-      onPlayheadChange(next);
+      report(next);
     }, IMAGE_TICK_MS);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,7 +192,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
     if (!clip) return;
     autoplayRef.current = false;
     if (!isVideo) {
-      if (!imagePlaying && playheadMs >= clip.endMs - IMAGE_TICK_MS) onPlayheadChange(clip.startMs);
+      if (!imagePlaying && playheadMs >= clip.endMs - IMAGE_TICK_MS) report(clip.startMs);
       setImagePlaying(!imagePlaying);
       return;
     }
@@ -195,7 +203,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
     // After trimming, the playhead can sit on or outside the trimmed range; start from the top.
     if (playheadMs >= clip.endMs - 30 || playheadMs < clip.startMs) {
       seekTo(player, clip.startMs);
-      onPlayheadChange(clip.startMs);
+      report(clip.startMs);
     }
     player.play();
   };
@@ -208,7 +216,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
   return (
     <View onLayout={(e: LayoutChangeEvent) => setBoxWidth(e.nativeEvent.layout.width)}>
       <View style={[styles.stage, { height: frameH || maxHeight }]}>
-        <Pressable onPress={togglePlay} style={[styles.frame, { width: frameW, height: frameH }]}>
+        <View style={[styles.frame, { width: frameW, height: frameH }]}>
           {clip?.type === 'video' && (
             <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} surfaceType="textureView" />
           )}
@@ -242,12 +250,22 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
               </Text>
             </View>
           ))}
-          {clip && !isPlaying && (
-            <View style={styles.playBadge} pointerEvents="none">
-              <Ionicons name="play" size={28} color="#fff" />
-            </View>
+          {/* The native video view swallows touches on Android, so taps go to an overlay above it. */}
+          {clip && (
+            <Pressable
+              onPress={togglePlay}
+              style={StyleSheet.absoluteFill}
+              accessibilityRole="button"
+              accessibilityLabel={isPlaying ? t('preview.pause') : t('preview.play')}
+            >
+              {!isPlaying && (
+                <View style={styles.playBadge}>
+                  <Ionicons name="play" size={28} color="#fff" />
+                </View>
+              )}
+            </Pressable>
           )}
-        </Pressable>
+        </View>
       </View>
       {clip && (
         <View style={styles.scrubber}>

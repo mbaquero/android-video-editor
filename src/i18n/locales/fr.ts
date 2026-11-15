@@ -56,6 +56,10 @@ export const fr: Translations = {
   'tool.format': 'Format',
 
   'preview.clipPosition': 'Clip {n} · {position} / {length}',
+
+  'preview.play': 'Lecture',
+
+  'preview.pause': 'Pause',
   'preview.timeline': 'Timeline {time}',
   'timeline.clips_one': '1 clip · {duration}',
   'timeline.clips_other': '{count} clips · {duration}',

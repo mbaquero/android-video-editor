@@ -56,6 +56,10 @@ export const es: Translations = {
   'tool.format': 'Formato',
 
   'preview.clipPosition': 'Clip {n} · {position} / {length}',
+
+  'preview.play': 'Reproducir',
+
+  'preview.pause': 'Pausar',
   'preview.timeline': 'Línea de tiempo {time}',
   'timeline.clips_one': '1 clip · {duration}',
   'timeline.clips_other': '{count} clips · {duration}',

@@ -56,6 +56,10 @@ export const id: Translations = {
   'tool.format': 'Format',
 
   'preview.clipPosition': 'Klip {n} · {position} / {length}',
+
+  'preview.play': 'Putar',
+
+  'preview.pause': 'Jeda',
   'preview.timeline': 'Linimasa {time}',
   'timeline.clips_one': '1 klip · {duration}',
   'timeline.clips_other': '{count} klip · {duration}',

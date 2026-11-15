@@ -57,6 +57,10 @@ export const zh: Translations = {
   'tool.format': '格式',
 
   'preview.clipPosition': '片段 {n} · {position} / {length}',
+
+  'preview.play': '播放',
+
+  'preview.pause': '暂停',
   'preview.timeline': '时间线 {time}',
   'timeline.clips_one': '1 个片段 · {duration}',
   'timeline.clips_other': '{count} 个片段 · {duration}',

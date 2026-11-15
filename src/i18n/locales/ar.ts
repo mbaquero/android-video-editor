@@ -57,6 +57,10 @@ export const ar: Translations = {
   'tool.format': 'التنسيق',
 
   'preview.clipPosition': 'المقطع {n} · {position} / {length}',
+
+  'preview.play': 'تشغيل',
+
+  'preview.pause': 'إيقاف مؤقت',
   'preview.timeline': 'المخطط الزمني {time}',
   'timeline.clips_one': 'مقطع واحد · {duration}',
   'timeline.clips_other': 'المقاطع: {count} · {duration}',
