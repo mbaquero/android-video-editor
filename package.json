@@ -1,6 +1,6 @@
 {
   "name": "simple-video-editor-app",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
@@ -40,6 +40,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android --clean",
+    "build:aab": "npm run prebuild && cd android && ./gradlew bundleRelease -PrequireUploadKey",
+    "bump": "node scripts/bump-version.js",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
   },
