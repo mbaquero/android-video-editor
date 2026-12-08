@@ -22,6 +22,16 @@ export type ContentRange = {
   endMs: number;
 };
 
+export type BlackBars = {
+  /** False when no frame could be analysed (e.g. the clip is dark throughout). */
+  found: boolean;
+  /** Fraction (0..1) of the frame covered by a black bar on each edge. */
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
 export type ExportResult = {
   uri: string;
   durationMs: number;
@@ -54,6 +64,9 @@ export type EngineChroma = {
   backgroundColor: string;
 };
 
+/** Fraction (0..1) of the source frame removed from each edge. */
+export type EngineCrop = { left: number; top: number; right: number; bottom: number };
+
 export type EngineClip = {
   uri: string;
   type: 'video' | 'image';
@@ -66,6 +79,7 @@ export type EngineClip = {
   denoise: boolean;
   filter: EngineFilter;
   chroma?: EngineChroma;
+  crop?: EngineCrop;
   transitionIn?: EngineTransition;
   transitionOut?: EngineTransition;
 };

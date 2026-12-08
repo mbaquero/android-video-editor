@@ -31,6 +31,7 @@ data class ClipSpec(
   val denoise: Boolean,
   val filter: FilterSpec,
   val chroma: ChromaSpec?,
+  val crop: CropSpec?,
   val transitionIn: TransitionSpec?,
   val transitionOut: TransitionSpec?,
 )
@@ -51,6 +52,9 @@ data class ChromaSpec(
   val backgroundUri: String?,
   val backgroundColor: Int,
 )
+
+/** Fraction (0..1) of the source frame removed from each edge. */
+data class CropSpec(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 data class TransitionSpec(val type: String, val durationMs: Long)
 
@@ -123,9 +127,16 @@ object ProjectParser {
           backgroundColor = parseColor(it.optString("backgroundColor"), Color.BLACK),
         )
       },
+      crop = o.optJSONObject("crop")?.let(::parseCrop),
       transitionIn = o.optJSONObject("transitionIn")?.let(::parseTransition),
       transitionOut = o.optJSONObject("transitionOut")?.let(::parseTransition),
     )
+  }
+
+  private fun parseCrop(o: JSONObject): CropSpec? {
+    fun edge(name: String) = o.optDouble(name, 0.0).toFloat().coerceIn(0f, 0.45f)
+    val crop = CropSpec(edge("left"), edge("top"), edge("right"), edge("bottom"))
+    return if (crop.left + crop.top + crop.right + crop.bottom <= 0f) null else crop
   }
 
   private fun parseTransition(o: JSONObject): TransitionSpec? {

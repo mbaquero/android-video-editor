@@ -3,10 +3,10 @@ import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { useT } from '@/i18n';
-import { formatTime, outputSize, sourceToOutputMs } from '@/lib/timeline';
+import { croppedSize, formatTime, outputSize, sourceToOutputMs } from '@/lib/timeline';
 import type { Clip, Project } from '@/state/types';
 import { LabeledSlider } from '@/ui/controls';
 import { radius, spacing } from '@/ui/theme';
@@ -28,7 +28,8 @@ const IMAGE_TICK_MS = 100;
  * Plays the project clip by clip inside a frame with the output aspect ratio, honouring trim,
  * constant speed and volume, and overlays text items that are active at the playhead.
  * When a clip ends during playback the next clip is selected and keeps playing.
- * Pixel effects (filters, transitions, chroma key) are only visible in a rendered preview.
+ * Crop is shown live; pixel effects (filters, transitions, chroma key) are only visible in a
+ * rendered preview.
  */
 export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSelectClip, maxHeight }: Props) {
   const clip: Clip | undefined = project.clips[clipIndex];
@@ -187,6 +188,7 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
   const activeTexts = project.texts.filter((t) => outputMs >= t.startMs && outputMs <= t.endMs);
   const shortSide = Math.min(frameW, frameH);
   const fit = project.fit === 'crop' ? 'cover' : 'contain';
+  const media = clip ? mediaLayout(clip, frameW, frameH, project.fit) : null;
 
   const togglePlay = () => {
     if (!clip) return;
@@ -217,10 +219,18 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
     <View onLayout={(e: LayoutChangeEvent) => setBoxWidth(e.nativeEvent.layout.width)}>
       <View style={[styles.stage, { height: frameH || maxHeight }]}>
         <View style={[styles.frame, { width: frameW, height: frameH }]}>
-          {clip?.type === 'video' && (
-            <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} surfaceType="textureView" />
-          )}
-          {clip?.type === 'image' && <Image source={{ uri: clip.uri }} style={StyleSheet.absoluteFill} contentFit={fit} />}
+          <View style={media?.box ?? StyleSheet.absoluteFill}>
+            {clip?.type === 'video' && (
+              <VideoView
+                player={player}
+                style={media?.media ?? StyleSheet.absoluteFill}
+                contentFit={media ? 'fill' : fit}
+                nativeControls={false}
+                surfaceType="textureView"
+              />
+            )}
+            {clip?.type === 'image' && <Image source={{ uri: clip.uri }} style={media?.media ?? StyleSheet.absoluteFill} contentFit={media ? 'fill' : fit} />}
+          </View>
           {activeTexts.map((t) => (
             <View
               key={t.id}
@@ -283,6 +293,26 @@ export function Preview({ project, clipIndex, playheadMs, onPlayheadChange, onSe
       )}
     </View>
   );
+}
+
+/**
+ * Places a clip inside the output frame the way the exporter does: the cropped area is fitted
+ * (or cover-cropped) into the frame, and the full media is drawn larger behind a clipping box
+ * so that only the kept area shows. Null when the clip's size is unknown.
+ */
+function mediaLayout(clip: Clip, frameW: number, frameH: number, fit: Project['fit']) {
+  const { width, height } = croppedSize(clip);
+  if (!(width > 0 && height > 0 && frameW > 0 && frameH > 0)) return null;
+  const aspect = width / height;
+  const widthLimited = fit === 'crop' ? aspect < frameW / frameH : aspect > frameW / frameH;
+  const boxW = widthLimited ? frameW : frameH * aspect;
+  const boxH = widthLimited ? frameW / aspect : frameH;
+  const mediaW = (boxW * clip.width) / width;
+  const mediaH = (boxH * clip.height) / height;
+  return {
+    box: { position: 'absolute', overflow: 'hidden', left: (frameW - boxW) / 2, top: (frameH - boxH) / 2, width: boxW, height: boxH },
+    media: { position: 'absolute', left: -clip.crop.left * mediaW, top: -clip.crop.top * mediaH, width: mediaW, height: mediaH },
+  } satisfies Record<string, ViewStyle>;
 }
 
 // expo-video players are imperative objects; writing to them through plain helpers keeps

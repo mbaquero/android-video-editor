@@ -85,6 +85,21 @@ class VideoEngineModule : Module() {
       }
     }
 
+    AsyncFunction("detectBlackBarsAsync") { uri: String, startMs: Double, endMs: Double ->
+      val retriever = MediaMetadataRetriever()
+      try {
+        retriever.setDataSource(context, Uri.parse(uri))
+        val bars = BlackBarDetector(retriever).detect(startMs.toLong(), endMs.toLong())
+        if (bars == null) {
+          mapOf("found" to false, "left" to 0.0, "top" to 0.0, "right" to 0.0, "bottom" to 0.0)
+        } else {
+          mapOf("found" to true, "left" to bars.left, "top" to bars.top, "right" to bars.right, "bottom" to bars.bottom)
+        }
+      } finally {
+        retriever.release()
+      }
+    }
+
     AsyncFunction("getThumbnailsAsync") { uri: String, timesMs: List<Double>, maxWidth: Int ->
       val retriever = MediaMetadataRetriever()
       val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }

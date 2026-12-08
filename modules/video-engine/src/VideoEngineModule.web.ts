@@ -1,6 +1,6 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-import { ContentRange, ExportResult, MediaInfo, VideoEngineModuleEvents } from './VideoEngine.types';
+import { BlackBars, ContentRange, ExportResult, MediaInfo, VideoEngineModuleEvents } from './VideoEngine.types';
 
 /**
  * Browser stand-in so the editor UI can run on web (UI development, store screenshots).
@@ -28,6 +28,11 @@ class VideoEngineModule extends NativeModule<VideoEngineModuleEvents> {
   async detectContentRangeAsync(_uri: string, startMs: number, endMs: number): Promise<ContentRange> {
     // Not implemented on web: report the range unchanged.
     return { found: true, startMs, endMs };
+  }
+
+  async detectBlackBarsAsync(_uri: string, _startMs: number, _endMs: number): Promise<BlackBars> {
+    // Not implemented on web.
+    return { found: false, left: 0, top: 0, right: 0, bottom: 0 };
   }
 
   async getThumbnailsAsync(uri: string, timesMs: number[], maxWidth: number): Promise<(string | null)[]> {

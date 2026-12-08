@@ -53,6 +53,7 @@ export const en = {
   'editor.redo': 'Redo',
   'editor.renderPreview': 'Render preview',
   'tool.edit': 'Edit',
+  'tool.crop': 'Crop',
   'tool.speed': 'Speed',
   'tool.text': 'Text',
   'tool.captions': 'Captions',
@@ -119,6 +120,25 @@ export const en = {
   'edit.unmute': 'Unmute',
   'edit.denoiseHint': 'Removes rumble and quiets background hiss between sounds.',
   'edit.noAudio': 'This clip has no audio track.',
+
+  // Crop panel
+  'crop.edges': 'Crop edges',
+  'crop.symmetric': 'Crop opposite edges equally',
+  'crop.topBottom': 'Top & bottom',
+  'crop.leftRight': 'Left & right',
+  'crop.top': 'Top',
+  'crop.bottom': 'Bottom',
+  'crop.left': 'Left',
+  'crop.right': 'Right',
+  'crop.result': 'Visible area: {width} × {height}',
+  'crop.applyAll': 'Apply this crop to all clips',
+  'crop.hint': 'Removes black bars or unwanted edges. Drag until the bars disappear from the preview.',
+  'crop.hintOriginal': 'With the Original aspect ratio, the video takes the shape of this cropped clip.',
+  'crop.auto': 'Remove black bars',
+  'crop.autoBusy': 'Analyzing…',
+  'crop.autoNone': 'No black bars found',
+  'crop.autoNoneBody': 'No black bars were found around the picture. You can still crop the edges by hand.',
+  'crop.autoFailed': 'Black bar detection failed',
 
   // Speed panel
   'speed.photoHint': "Speed applies to video clips. Change a photo's length from the Edit tool.",

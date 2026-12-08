@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useMemo, useReducer } from 'react';
 
-import type { AudioItem, Clip, FilterSettings, Project, TextItem } from './types';
+import type { AudioItem, Clip, CropSettings, FilterSettings, Project, TextItem } from './types';
 
 export const DEFAULT_FILTER: FilterSettings = {
   preset: 'none',
@@ -10,6 +10,8 @@ export const DEFAULT_FILTER: FilterSettings = {
   warmth: 0,
   vignette: 0,
 };
+
+export const NO_CROP: CropSettings = { left: 0, top: 0, right: 0, bottom: 0 };
 
 export const EMPTY_PROJECT: Project = {
   clips: [],
@@ -44,6 +46,7 @@ export function createClip(
       smoothness: 0.08,
       backgroundColor: '#000000',
     },
+    crop: NO_CROP,
     transitionOut: { type: 'none', durationMs: 600 },
     ...input,
   };

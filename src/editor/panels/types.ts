@@ -1,5 +1,5 @@
 import type { useProject } from '@/state/ProjectContext';
-import type { Clip, Project } from '@/state/types';
+import type { Clip, CropSettings, Project } from '@/state/types';
 
 export type PanelProps = {
   project: Project;
@@ -13,4 +13,6 @@ export type PanelProps = {
   onSelectClip: (id: string | undefined) => void;
   /** Moves the playhead (selected clip's source timeline) so the preview shows that frame. */
   onScrub: (ms: number) => void;
+  /** Shows an uncommitted crop of the selected clip in the preview (null clears it). */
+  onCropPreview: (crop: CropSettings | null) => void;
 };

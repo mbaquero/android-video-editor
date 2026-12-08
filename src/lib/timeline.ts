@@ -1,6 +1,6 @@
 import type { EngineClip, EngineProject, SpeedPoint } from '@modules/video-engine';
 
-import type { Clip, Project, RampPreset } from '@/state/types';
+import type { Clip, CropSettings, Project, RampPreset } from '@/state/types';
 
 export const RAMP_PRESETS: Record<RampPreset, { points: SpeedPoint[] }> = {
   none: { points: [] },
@@ -108,8 +108,18 @@ export function sourceToOutputMs(project: Project, clipIndex: number, sourceMs: 
   return start + clipOutputMs(clip) * fraction;
 }
 
+export const hasCrop = (crop: CropSettings) => crop.left > 0 || crop.top > 0 || crop.right > 0 || crop.bottom > 0;
+
+/** Size of the part of a clip's frame that is left after cropping. */
+export function croppedSize(clip: Clip, crop: CropSettings = clip.crop): { width: number; height: number } {
+  return {
+    width: clip.width * Math.max(0, 1 - crop.left - crop.right),
+    height: clip.height * Math.max(0, 1 - crop.top - crop.bottom),
+  };
+}
+
 export function outputSize(project: Project): { width: number; height: number; ratio: number } {
-  const first = project.clips[0];
+  const first = project.clips[0] ? croppedSize(project.clips[0]) : undefined;
   const ratio =
     project.aspect === 'original'
       ? first && first.width > 0 && first.height > 0
@@ -166,6 +176,7 @@ export function toEngineProject(project: Project): EngineProject {
       denoise: clip.denoise,
       filter: clip.filter,
       chroma: clip.chroma.enabled ? clip.chroma : undefined,
+      crop: hasCrop(clip.crop) ? clip.crop : undefined,
       transitionIn,
       transitionOut,
     };

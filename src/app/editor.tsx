@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AudioPanel } from '@/editor/panels/AudioPanel';
+import { CropPanel } from '@/editor/panels/CropPanel';
 import { EditPanel } from '@/editor/panels/EditPanel';
 import { ChromaPanel, FilterPanel, FormatPanel, TransitionPanel } from '@/editor/panels/LookPanels';
 import { SpeedPanel } from '@/editor/panels/SpeedPanel';
@@ -16,13 +17,15 @@ import { useT } from '@/i18n';
 import { pickClips } from '@/lib/media';
 import { sourceToOutputMs } from '@/lib/timeline';
 import { useProject } from '@/state/ProjectContext';
+import type { CropSettings } from '@/state/types';
 import { Button, IconButton } from '@/ui/controls';
 import { colors, radius, spacing } from '@/ui/theme';
 
-type Tool = 'edit' | 'speed' | 'text' | 'captions' | 'audio' | 'filters' | 'transitions' | 'chroma' | 'format';
+type Tool = 'edit' | 'crop' | 'speed' | 'text' | 'captions' | 'audio' | 'filters' | 'transitions' | 'chroma' | 'format';
 
 const TOOLS: { id: Tool; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
   { id: 'edit', icon: 'cut-outline' },
+  { id: 'crop', icon: 'crop-outline' },
   { id: 'speed', icon: 'speedometer-outline' },
   { id: 'text', icon: 'text-outline' },
   { id: 'captions', icon: 'chatbox-ellipses-outline' },
@@ -30,7 +33,7 @@ const TOOLS: { id: Tool; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
   { id: 'filters', icon: 'color-filter-outline' },
   { id: 'transitions', icon: 'swap-horizontal-outline' },
   { id: 'chroma', icon: 'person-outline' },
-  { id: 'format', icon: 'crop-outline' },
+  { id: 'format', icon: 'resize-outline' },
 ];
 
 export default function Editor() {
@@ -40,6 +43,8 @@ export default function Editor() {
   const [selectedId, setSelectedId] = useState<string | undefined>(project.clips[0]?.id);
   const [tool, setTool] = useState<Tool>('edit');
   const [playheadMs, setPlayheadMs] = useState(0);
+  // Crop being dragged in the Crop panel; shown in the preview before it is committed.
+  const [cropDraft, setCropDraft] = useState<{ clipId: string; crop: CropSettings } | null>(null);
 
   // Falls back to the first clip if the selection disappeared (delete / undo).
   const clipIndex = Math.max(0, project.clips.findIndex((c) => c.id === selectedId));
@@ -83,7 +88,11 @@ export default function Editor() {
     dispatch,
     onSelectClip: setSelectedId,
     onScrub: setPlayheadMs,
+    onCropPreview: (crop) => setCropDraft(crop ? { clipId: clip.id, crop } : null),
   };
+  const previewProject = cropDraft
+    ? { ...project, clips: project.clips.map((c) => (c.id === cropDraft.clipId ? { ...c, crop: cropDraft.crop } : c)) }
+    : project;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -102,7 +111,7 @@ export default function Editor() {
         }}
       />
       <View style={styles.top}>
-        <Preview project={project} clipIndex={clipIndex} playheadMs={playheadMs} onPlayheadChange={setPlayheadMs} onSelectClip={setSelectedId} maxHeight={height * 0.34} />
+        <Preview project={previewProject} clipIndex={clipIndex} playheadMs={playheadMs} onPlayheadChange={setPlayheadMs} onSelectClip={setSelectedId} maxHeight={height * 0.34} />
         <Timeline
           project={project}
           selectedId={clip.id}
@@ -129,6 +138,7 @@ export default function Editor() {
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
         {tool === 'edit' && <EditPanel {...panelProps} />}
+        {tool === 'crop' && <CropPanel key={clip.id} {...panelProps} />}
         {tool === 'speed' && <SpeedPanel {...panelProps} />}
         {tool === 'text' && <TextPanel {...panelProps} kind="title" />}
         {tool === 'captions' && <TextPanel {...panelProps} kind="caption" />}

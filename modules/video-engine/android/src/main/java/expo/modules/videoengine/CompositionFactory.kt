@@ -7,6 +7,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Crop
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.TextureOverlay
@@ -80,10 +81,12 @@ object CompositionFactory {
       )
     }
 
-    val videoEffects = listOf<Effect>(
-      Presentation.createForWidthAndHeight(width, height, layout),
-      ClipLookEffect(clip.filter, clip.chroma, clip.transitionIn, clip.transitionOut, outputDurationMs(clip) * 1000),
-    )
+    val videoEffects = buildList<Effect> {
+      // Crop first, so the output layout and the look effects only see the kept area.
+      clip.crop?.let { add(cropEffect(it)) }
+      add(Presentation.createForWidthAndHeight(width, height, layout))
+      add(ClipLookEffect(clip.filter, clip.chroma, clip.transitionIn, clip.transitionOut, outputDurationMs(clip) * 1000))
+    }
     val audioProcessors = mutableListOf<AudioProcessor>()
     if (!clip.isImage && (clip.volume != 1f || clip.denoise)) {
       audioProcessors.add(AudioFxProcessor(volume = clip.volume, denoise = clip.denoise))
@@ -103,6 +106,17 @@ object CompositionFactory {
     }
     return builder.build()
   }
+
+  /**
+   * Media3's [Crop] takes the kept rectangle in normalized device coordinates (-1..1, y up),
+   * applied to the upright (already rotated) frame.
+   */
+  private fun cropEffect(crop: CropSpec) = Crop(
+    -1f + 2f * crop.left,
+    1f - 2f * crop.right,
+    -1f + 2f * crop.bottom,
+    1f - 2f * crop.top,
+  )
 
   /**
    * Constant speed or a ramp. Ramp points are (position 0..1 within the trimmed clip, speed);

@@ -22,6 +22,9 @@ export type ChromaSettings = {
 
 export type Transition = { type: TransitionType; durationMs: number };
 
+/** Fraction (0..1) of the source frame removed from each edge, e.g. to cut black bars. */
+export type CropSettings = { left: number; top: number; right: number; bottom: number };
+
 export type Clip = {
   id: string;
   uri: string;
@@ -40,6 +43,7 @@ export type Clip = {
   denoise: boolean;
   filter: FilterSettings;
   chroma: ChromaSettings;
+  crop: CropSettings;
   /** Transition into the next clip (or the outro when this is the last clip). */
   transitionOut: Transition;
   thumbnail?: string;
